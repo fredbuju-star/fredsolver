@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0b0f19">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>GTO Solver Pro</title>
+    
+    <!-- Manifeste pour installation App -->
+    <link rel="manifest" href="data:application/manifest+json,{%22name%22:%22GTOSolverPro%22,%22short_name%22:%22GTOPro%22,%22start_url%22:%22.%22,%22display%22:%22standalone%22,%22background_color%22:%22#0b0f19%22,%22theme_color%22:%22#0b0f19%22}">
+
+    <style>
+        :root {
+            --bg: #0b0f19;
+            --panel: #111827;
+            --text: #e0e6ed;
+            --cyan: #00ffcc; 
+            --yellow: #ffcc00; 
+            --cell: #1f2937;
+            --red: #ff3366;
+            --safe-top: env(safe-area-inset-top);
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: calc(10px + var(--safe-top)) 10px 20px 10px;
+            margin: 0;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* En-tête type App */
+        header {
+            text-align: center;
+            width: 100%;
+            margin-bottom: 15px;
+        }
+
+        h1 {
+            color: var(--cyan);
+            font-size: 1.5rem;
+            margin: 0;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .subtitle {
+            color: #9ca3af;
+            font-size: 0.75em;
+        }
+
+        /* Container défilant pour les réglages */
+        .controls {
+            background: var(--panel);
+            padding: 15px;
+            border-radius: 16px;
+            border: 1px solid #374151;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            width: 100%;
+            max-width: 500px;
+            box-sizing: border-box;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .full-width { grid-column: span 2; }
+
+        label { font-size: 0.75rem; color: #9ca3af; font-weight: bold; }
+
+        select, input[type="range"] {
+            background: #1f2937;
+            color: white;
+            border: 1px solid #4b5563;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            appearance: none;
+        }
+
+        /* Badge Dynamique */
+        .info-badge {
+            background: linear-gradient(145deg, #111827, #1f2937);
+            border-left: 4px solid var(--cyan);
+            color: #fff;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            margin: 15px 0;
+            width: 100%;
+            max-width: 500px;
+            box-sizing: border-box;
+        }
+
+        /* Grille Tactile */
+        .grid-wrapper {
+            background: #000;
+            padding: 8px;
+            border-radius: 8px;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(13, 1fr);
+            gap: 1px;
+            width: 92vw;
+            max-width: 450px;
+            aspect-ratio: 1/1;
+        }
+
+        .cell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--cell);
+            font-size: 0.55rem;
+            font-weight: bold;
+            color: #4b5563;
+            border-radius: 1px;
+        }
+
+        .act-1 { background: var(--cyan) !important; color: #000 !important; }
+        .act-2 { background: var(--yellow) !important; color: #000 !important; }
+
+        /* Pied de page Stats */
+        .stats-panel {
+            margin-top: 15px;
+            background: var(--panel);
+            padding: 12px;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 500px;
+            box-sizing: border-box;
+            font-size: 0.85rem;
+            text-align: center;
+            border-bottom: 3px solid var(--cyan);
+        }
+
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 10px 0;
+            font-size: 0.8rem;
+        }
+        .legend-item { display: flex; align-items: center; gap: 5px; }
+        .box { width: 12px; height: 12px; border-radius: 2px; }
+
+        @media (max-width: 380px) {
+            .cell { font-size: 0.45rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>GTO Solver Pro</h1>
+        <div class="subtitle">Stratégie M-Indice & PFR</div>
+    </header>
+
+    <div class="controls">
+        <div class="control-group full-width">
+            <label>SCÉNARIO</label>
+            <select id="scenario">
+                <option value="0">RFI (Premier à parler)</option>
+                <option selected value="1">VS OPEN (Relance adverse)</option>
+            </select>
+        </div>
+        
+        <div class="control-group">
+            <label>STACK: <span id="st-val">30</span> BB</label>
+            <input type="range" id="stack" min="5" max="100" value="30">
+        </div>
+
+        <div class="control-group">
+            <label>POSITION (HERO)</label>
+            <select id="pos">
+                <option value="0">UTG</option>
+                <option value="3">HJ</option>
+                <option value="4">CO</option>
+                <option value="5" selected>BTN</option>
+                <option value="6">SB</option>
+                <option value="7">BB</option>
+            </select>
+        </div>
+
+        <div class="control-group" id="vilain-group">
+            <label>POS. VILAIN</label>
+            <select id="vilain-pos">
+                <option value="0">Early (UTG)</option>
+                <option value="3">Middle (HJ)</option>
+                <option value="5">Late (BTN)</option>
+            </select>
+        </div>
+
+        <div class="control-group" id="pfr-group">
+            <label>VILAIN PFR: <span id="pfr-val">20</span>%</label>
+            <input type="range" id="pfr" min="10" max="40" value="20">
+        </div>
+
+        <div class="control-group full-width" style="flex-direction:row; justify-content:space-between; align-items:center;">
+            <label>STRUCTURE AVEC ANTES</label>
+            <input type="checkbox" id="antes" checked style="width:20px; height:20px;">
+        </div>
+    </div>
+
+    <div class="info-badge" id="phase-badge">Analyse...</div>
+
+    <div class="legend" id="legend"></div>
+    
+    <div class="grid-wrapper">
+        <div class="grid-container" id="grid"></div>
+    </div>
+    
+    <div class="stats-panel" id="stats"></div>
+
+<script>
+/** 
+ * GTO Solver Logic -
+ */
+document.addEventListener('DOMContentLoaded', function() {
+    const ranks = ['A','K','Q','J','T','9','8','7','6','5','4','3','2'];
+    const grid = document.getElementById('grid');
+    const legend = document.getElementById('legend');
+    const stats = document.getElementById('stats');
+    const phaseBadge = document.getElementById('phase-badge');
+    
+    const elements = {
+        scenario: document.getElementById('scenario'),
+        stack: document.getElementById('stack'),
+        antes: document.getElementById('antes'),
+        pos: document.getElementById('pos'),
+        vilainPos: document.getElementById('vilain-pos'),
+        pfr: document.getElementById('pfr')
+    };
+
+    function initGrid() {
+        grid.innerHTML = ''; 
+        for(let i=0; i<13; i++) {
+            for(let j=0; j<13; j++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.id = `c_${i}_${j}`;
+                cell.textContent = i === j ? ranks[i]+ranks[j] : (i < j ? ranks[i]+ranks[j]+'s' : ranks[j]+ranks[i]+'o');
+                grid.appendChild(cell);
+            }
+        }
+    }
+
+    function update() {
+        const sc = parseInt(elements.scenario.value);
+        const st = parseInt(elements.stack.value);
+        const pos = parseInt(elements.pos.value);
+        const pfr = parseInt(elements.pfr.value);
+        const hasAntes = elements.antes.checked;
+        
+        document.getElementById('st-val').textContent = st;
+        document.getElementById('pfr-val').textContent = pfr;
+
+        // Gestion interface
+        const isRFI = (sc === 0);
+        document.getElementById('vilain-group').style.opacity = isRFI ? "0.3" : "1";
+        document.getElementById('pfr-group').style.opacity = isRFI ? "0.3" : "1";
+
+        // Harrington M Calculation[cite: 1]
+        let costPerOrbit = hasAntes ? 2.5 : 1.5;
+        let M = (st / costPerOrbit).toFixed(1);
+
+        let phaseText = M > 12 ? "Zone Verte" : (M > 7 ? "Zone Orange (Resteal)" : "Zone Rouge (Push/Fold)");
+        phaseBadge.innerHTML = `M-Score: <strong>${M}</strong> — ${phaseText}`;
+
+        let l1 = isRFI ? (M < 8 ? "PUSH" : "OPEN") : (M < 10 ? "SHOVE" : "3-BET");
+        let l2 = isRFI ? "" : "CALL";
+
+        legend.innerHTML = `
+            <div class="legend-item"><div class="box" style="background:var(--cyan)"></div> ${l1}</div>
+            ${l2 ? `<div class="legend-item"><div class="box" style="background:var(--yellow)"></div> ${l2}</div>` : ''}
+        `;
+
+        let combos1 = 0, combos2 = 0;
+        let baseThresh = 60 + (st * 0.1) - (pos * 5);
+
+        for(let i=0; i<13; i++) {
+            for(let j=0; j<13; j++) {
+                const cell = document.getElementById(`c_${i}_${j}`);
+                cell.className = 'cell';
+                let power = (14-i + 14-j) * 2 + (i===j ? 35 : (i<j ? 15 : 0));
+                let cCount = (i === j) ? 6 : (i < j ? 4 : 12);
+                
+                let action = 0;
+                if(isRFI) {
+                    if(power >= baseThresh) action = 1;
+                } else {
+                    let vPos = parseInt(elements.vilainPos.value);
+                    let callThresh = baseThresh + 25 + (vPos * 2) - (pfr/2);
+                    if(power >= callThresh + 15) action = 1;
+                    else if(power >= callThresh && M > 8) action = 2;
+                }
+
+                if(action === 1) { cell.classList.add('act-1'); combos1 += cCount; }
+                if(action === 2) { cell.classList.add('act-2'); combos2 += cCount; }
+            }
+        }
+
+        stats.innerHTML = `VPIP: <strong>${((combos1+combos2)/13.26).toFixed(1)}%</strong> | Action: ${((combos1)/13.26).toFixed(1)}%`;
+    }
+
+    initGrid();
+    Object.values(elements).forEach(el => el.addEventListener('input', update));
+    update();
+});
+</script>
+</body>
+</html>
